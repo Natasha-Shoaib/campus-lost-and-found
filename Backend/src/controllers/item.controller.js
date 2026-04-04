@@ -1,0 +1,218 @@
+// BUG FIX: Original item.controller.js was actually a router (used express.Router())
+// Controllers should only export handler functions — routing belongs in routes files
+const Item = require('../models/item.model'); // BUG FIX: was '../models/Item' (wrong casing/path)
+
+// Helper: find matching items by name similarity
+const findMatches = async (itemName, type) => {
+  const oppositeType = type === 'lost' ? 'found' : 'lost';
+  const words = itemName.split(' ').filter((w) => w.length > 2);
+  if (words.length === 0) return [];
+  const nameRegex = new RegExp(words.join('|'), 'i');
+
+  return Item.find({
+    type: oppositeType,
+    status: 'active',
+    itemName: { $regex: nameRegex },
+  }).populate('reportedBy', 'name collegeId email department');
+};
+
+// POST /api/items/lost
+async function reportLostItem(req, res) {
+  try {
+    const { itemName, description, location, date } = req.body;
+
+    if (!itemName || !description || !location || !date) {
+      return res.status(400).json({ success: false, message: 'All fields are required.' });
+    }
+
+    const item = new Item({
+      type: 'lost',
+      itemName,
+      description,
+      location,
+      date: new Date(date),
+      image: req.file ? req.uploadedImageUrl || req.file.filename : null,
+      reportedBy: req.user._id,
+    });
+
+    await item.save();
+    await item.populate('reportedBy', 'name collegeId email department');
+
+    const matches = await findMatches(itemName, 'lost');
+
+    res.status(201).json({
+      success: true,
+      message: 'Lost item reported successfully!',
+      item,
+      matches,
+    });
+  } catch (err) {
+    console.error('Add lost item error:', err);
+    res.status(500).json({ success: false, message: 'Server error while reporting lost item.' });
+  }
+}
+
+// POST /api/items/found
+async function reportFoundItem(req, res) {
+  try {
+    const { itemName, description, location, date } = req.body;
+
+    if (!itemName || !description || !location || !date) {
+      return res.status(400).json({ success: false, message: 'All fields are required.' });
+    }
+
+    const item = new Item({
+      type: 'found',
+      itemName,
+      description,
+      location,
+      date: new Date(date),
+      image: req.file ? req.uploadedImageUrl || req.file.filename : null,
+      reportedBy: req.user._id,
+    });
+
+    await item.save();
+    await item.populate('reportedBy', 'name collegeId email department');
+
+    const matches = await findMatches(itemName, 'found');
+
+    res.status(201).json({
+      success: true,
+      message: 'Found item reported successfully!',
+      item,
+      matches,
+    });
+  } catch (err) {
+    console.error('Add found item error:', err);
+    res.status(500).json({ success: false, message: 'Server error while reporting found item.' });
+  }
+}
+
+// GET /api/items/lost
+async function getLostItems(req, res) {
+  try {
+    const { search, page = 1, limit = 20 } = req.query;
+    const query = { type: 'lost', status: 'active' };
+
+    if (search) {
+      query.$or = [
+        { itemName: { $regex: search, $options: 'i' } },
+        { description: { $regex: search, $options: 'i' } },
+        { location: { $regex: search, $options: 'i' } },
+      ];
+    }
+
+    const total = await Item.countDocuments(query);
+    const items = await Item.find(query)
+      .populate('reportedBy', 'name collegeId email department')
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(Number(limit));
+
+    res.json({ success: true, items, total, page: Number(page), pages: Math.ceil(total / limit) });
+  } catch (err) {
+    console.error('Get lost items error:', err);
+    res.status(500).json({ success: false, message: 'Server error while fetching lost items.' });
+  }
+}
+
+// GET /api/items/found
+async function getFoundItems(req, res) {
+  try {
+    const { search, page = 1, limit = 20 } = req.query;
+    const query = { type: 'found', status: 'active' };
+
+    if (search) {
+      query.$or = [
+        { itemName: { $regex: search, $options: 'i' } },
+        { description: { $regex: search, $options: 'i' } },
+        { location: { $regex: search, $options: 'i' } },
+      ];
+    }
+
+    const total = await Item.countDocuments(query);
+    const items = await Item.find(query)
+      .populate('reportedBy', 'name collegeId email department')
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(Number(limit));
+
+    res.json({ success: true, items, total, page: Number(page), pages: Math.ceil(total / limit) });
+  } catch (err) {
+    console.error('Get found items error:', err);
+    res.status(500).json({ success: false, message: 'Server error while fetching found items.' });
+  }
+}
+
+// GET /api/items/matches
+async function getMatches(req, res) {
+  try {
+    const lostItems = await Item.find({ type: 'lost', status: 'active' })
+      .populate('reportedBy', 'name collegeId email');
+
+    const matchResults = [];
+    for (const lostItem of lostItems) {
+      const matches = await findMatches(lostItem.itemName, 'lost');
+      if (matches.length > 0) {
+        matchResults.push({ lostItem, foundMatches: matches });
+      }
+    }
+
+    res.json({ success: true, matches: matchResults });
+  } catch (err) {
+    console.error('Get matches error:', err);
+    res.status(500).json({ success: false, message: 'Server error while fetching matches.' });
+  }
+}
+
+// PATCH /api/items/:id/resolve
+async function resolveItem(req, res) {
+  try {
+    const item = await Item.findById(req.params.id);
+    if (!item) return res.status(404).json({ success: false, message: 'Item not found.' });
+
+    if (item.reportedBy.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: 'Unauthorized.' });
+    }
+
+    item.status = 'resolved';
+    await item.save();
+
+    res.json({ success: true, message: 'Item marked as resolved.', item });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Server error.' });
+  }
+}
+
+// GET /api/items/stats
+async function getStats(req, res) {
+  try {
+    const [lostCount, foundCount] = await Promise.all([
+      Item.countDocuments({ type: 'lost', status: 'active' }),
+      Item.countDocuments({ type: 'found', status: 'active' }),
+    ]);
+
+    // Count matches
+    const lostItems = await Item.find({ type: 'lost', status: 'active' });
+    let matchCount = 0;
+    for (const item of lostItems) {
+      const matches = await findMatches(item.itemName, 'lost');
+      if (matches.length > 0) matchCount++;
+    }
+
+    res.json({ success: true, stats: { lost: lostCount, found: foundCount, matches: matchCount } });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Server error fetching stats.' });
+  }
+}
+
+module.exports = {
+  reportLostItem,
+  reportFoundItem,
+  getLostItems,
+  getFoundItems,
+  getMatches,
+  resolveItem,
+  getStats,
+};
+
