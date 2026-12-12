@@ -29,6 +29,15 @@ const userSchema = new mongoose.Schema({
     type: String,
     trim: true,
   },
+    role: {
+    type: String,
+    enum: ['student', 'admin'],
+    default: 'student',
+  },
+  blocked: {
+    type: Boolean,
+    default: false,
+  },
 }, { timestamps: true });
 
 // Hash password before saving

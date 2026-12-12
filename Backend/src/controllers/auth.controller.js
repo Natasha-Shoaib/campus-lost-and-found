@@ -51,6 +51,7 @@ async function registerUser(req, res) {
         name: user.name,
         email: user.email,
         department: user.department,
+       role: user.role,
       },
     });
   } catch (err) {
@@ -109,6 +110,9 @@ async function loginUser(req, res) {
     if (!isMatch) {
       return res.status(401).json({ success: false, message: 'Invalid College ID or password.' });
     }
+    if (user.blocked) {
+  return res.status(403).json({ success: false, message: 'Your account has been blocked.' });
+}
 
     console.log('✅ User logged in successfully:', {
       collegeId: user.collegeId,
@@ -121,7 +125,7 @@ async function loginUser(req, res) {
       process.env.JWT_SECRET || 'fallback_secret',
       { expiresIn: '7d' }
     );
-
+    
     res.json({
       success: true,
       message: 'Login successful!',
@@ -132,6 +136,7 @@ async function loginUser(req, res) {
         name: user.name,
         email: user.email,
         department: user.department,
+       role: user.role,
       },
     });
   } catch (err) {
