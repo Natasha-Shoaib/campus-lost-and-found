@@ -59,8 +59,7 @@ export default function ItemModal({ item, onClose }) {
           {item.reportedBy && (
             <div className="modal-reporter">
               <h4>Reported by</h4>
-              <p>{item.reportedBy.name} · {item.reportedBy.collegeId}</p>
-              <p>{item.reportedBy.email}</p>
+                            <p>{item.reportedBy.name}</p>
               {item.reportedBy.department && <p>{item.reportedBy.department}</p>}
             </div>
           )}
