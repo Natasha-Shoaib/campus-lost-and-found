@@ -32,6 +32,14 @@ async function authMiddleware(req, res, next) {
         code: 'USER_NOT_FOUND'
       });
     }
+        if (user.blocked) {
+      console.warn(`⚠️ 403 Blocked user: ${user.collegeId}`);
+      return res.status(403).json({
+        success: false,
+        message: 'Your account has been blocked.',
+        code: 'USER_BLOCKED'
+      });
+    }
 
     req.user = user;
     req.userId = decoded.userId;
@@ -63,4 +71,16 @@ async function authMiddleware(req, res, next) {
   }
 }
 
+function isAdmin(req, res, next) {
+  if (!req.user || req.user.role !== 'admin') {
+    return res.status(403).json({
+      success: false,
+      message: 'Admin access required.',
+      code: 'NOT_ADMIN'
+    });
+  }
+  next();
+}
+
 module.exports = authMiddleware;
+module.exports.isAdmin = isAdmin;
