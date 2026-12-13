@@ -45,8 +45,7 @@ export default function Matches() {
                   </p>
                   {lostItem.reportedBy && (
                     <p className="match-contact">
-                      Contact: <span>{lostItem.reportedBy.name}</span> ·{' '}
-                      <span>{lostItem.reportedBy.email}</span>
+                                            Posted by: <span>{lostItem.reportedBy.name}</span>
                     </p>
                   )}
                 </div>
@@ -65,8 +64,7 @@ export default function Matches() {
                   </p>
                   {foundItem.reportedBy && (
                     <p className="match-contact">
-                      Contact: <span>{foundItem.reportedBy.name}</span> ·{' '}
-                      <span>{foundItem.reportedBy.email}</span>
+                                            Posted by: <span>{foundItem.reportedBy.name}</span>
                     </p>
                   )}
                 </div>
