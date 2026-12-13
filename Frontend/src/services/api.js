@@ -91,5 +91,12 @@ export const messagesAPI = {
   conversation: (itemId, otherUserId) =>
     api.get(`/messages/${itemId}/${otherUserId}`),
 };
+export const adminAPI = {
+  stats: () => api.get('/admin/stats'),
+  items: () => api.get('/admin/items'),
+  deleteItem: (id) => api.delete(`/admin/items/${id}`),
+  users: () => api.get('/admin/users'),
+  setBlocked: (id, blocked) => api.patch(`/admin/users/${id}/block`, { blocked }),
+};
 
 export default api;
