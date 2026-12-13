@@ -85,4 +85,11 @@ export const itemsAPI = {
   resolve: (id) => api.patch(`/items/${id}/resolve`),
 };
 
+export const messagesAPI = {
+  send: (data) => api.post('/messages', data),
+  inbox: () => api.get('/messages'),
+  conversation: (itemId, otherUserId) =>
+    api.get(`/messages/${itemId}/${otherUserId}`),
+};
+
 export default api;
