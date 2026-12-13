@@ -9,6 +9,8 @@ import LostItems from './pages/LostItems';
 import FoundItems from './pages/FoundItems';
 import Matches from './pages/Matches';
 import Messages from './pages/Messages';
+import Admin from './pages/Admin';
+
 
 // Wrapper: redirect to /login if not authenticated
 function ProtectedRoute({ children }) {
@@ -60,6 +62,7 @@ export default function App() {
         <Route path="found-items" element={<FoundItems />} />
         <Route path="matches" element={<Matches />} />
                 <Route path="messages" element={<Messages />} />
+                        <Route path="admin" element={<Admin />} />
       </Route>
 
       {/* Catch-all */}
