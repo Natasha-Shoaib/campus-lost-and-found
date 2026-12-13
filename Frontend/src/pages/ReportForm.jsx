@@ -174,7 +174,7 @@ export default function ReportForm({ type }) {
                 <h4>{m.itemName}</h4>
                 <p>{m.description}</p>
                 <p className="match-contact">
-                  Reported by: <span>{m.reportedBy?.name}</span> · <span>{m.reportedBy?.email}</span>
+                  Reported by: <span>{m.reportedBy?.name}</span>
                 </p>
               </div>
             </div>
