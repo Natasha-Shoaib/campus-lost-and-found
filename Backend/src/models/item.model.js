@@ -45,10 +45,15 @@ const itemSchema = new mongoose.Schema({
     type: Boolean,
     default: false,
   },
+  returnedAt: {
+    type: Date,
+    default: null,
+  },
 }, { timestamps: true });
 
 // Text index for search
 itemSchema.index({ itemName: 'text', description: 'text' });
 
 module.exports = mongoose.model('Item', itemSchema);
+
 

@@ -3,6 +3,7 @@ const express = require('express');
 const itemController = require('../controllers/item.controller');
 const authMiddleware = require('../middlewares/auth.middleware');
 const { upload, uploadToImageKit } = require('../middlewares/upload.middleware');
+const statusController = require('../controllers/status.controller');
 
 const router = express.Router();
 
@@ -22,5 +23,8 @@ router.get('/matches', authMiddleware, itemController.getMatches);
 
 // Resolve
 router.patch('/:id/resolve', authMiddleware, itemController.resolveItem);
+
+// Status (open / matched / returned)
+router.patch('/:id/status', authMiddleware, statusController.updateItemStatus);
 
 module.exports = router;
