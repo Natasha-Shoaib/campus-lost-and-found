@@ -13,7 +13,7 @@ const findMatches = async (itemName, type) => {
     type: oppositeType,
     status: 'active',
     itemName: { $regex: nameRegex },
-  }).populate('reportedBy', 'name collegeId email department');
+  }).populate('reportedBy', 'name department');
 };
 
 // POST /api/items/lost
@@ -36,7 +36,7 @@ async function reportLostItem(req, res) {
     });
 
     await item.save();
-    await item.populate('reportedBy', 'name collegeId email department');
+    await item.populate('reportedBy', 'name department');
 
     const matches = await findMatches(itemName, 'lost');
 
@@ -72,7 +72,7 @@ async function reportFoundItem(req, res) {
     });
 
     await item.save();
-    await item.populate('reportedBy', 'name collegeId email department');
+    await item.populate('reportedBy', 'name department');
 
     const matches = await findMatches(itemName, 'found');
 
@@ -104,7 +104,7 @@ async function getLostItems(req, res) {
 
     const total = await Item.countDocuments(query);
     const items = await Item.find(query)
-      .populate('reportedBy', 'name collegeId email department')
+      .populate('reportedBy', 'name department')
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(Number(limit));
@@ -132,7 +132,7 @@ async function getFoundItems(req, res) {
 
     const total = await Item.countDocuments(query);
     const items = await Item.find(query)
-      .populate('reportedBy', 'name collegeId email department')
+      .populate('reportedBy', 'name department')
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(Number(limit));
@@ -148,7 +148,7 @@ async function getFoundItems(req, res) {
 async function getMatches(req, res) {
   try {
     const lostItems = await Item.find({ type: 'lost', status: 'active' })
-      .populate('reportedBy', 'name collegeId email');
+      .populate('reportedBy', 'name');
 
     const matchResults = [];
     for (const lostItem of lostItems) {
