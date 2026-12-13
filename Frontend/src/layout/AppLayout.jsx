@@ -51,7 +51,8 @@ export default function AppLayout() {
         </div>
 
         <nav className="sidebar-nav">
-          {navItems.map((item) => (
+                   {[...navItems, ...(user?.role === 'admin' ? [{ path: '/admin', icon: '⚙', label: 'Admin' }] : [])].map((item) => (
+
             <button
               key={item.path}
               className={`nav-item ${location.pathname === item.path ? 'active' : ''}`}
