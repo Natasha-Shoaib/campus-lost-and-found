@@ -27,4 +27,7 @@ router.patch('/:id/resolve', authMiddleware, itemController.resolveItem);
 // Status (open / matched / returned)
 router.patch('/:id/status', authMiddleware, statusController.updateItemStatus);
 
+router.put('/:id', authMiddleware, itemController.updateItem);
+router.delete('/:id', authMiddleware, itemController.deleteItem);
+
 module.exports = router;
