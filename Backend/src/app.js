@@ -7,6 +7,7 @@ const authRoutes = require('./routes/auth.routes');
 const itemRoutes = require('./routes/item.routes');
 const messageRoutes = require('./routes/message.routes');
 const adminRoutes = require('./routes/admin.routes');
+const notificationRoutes = require('./routes/notification.routes');
 
 const app = express();
 
@@ -71,6 +72,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/items', itemRoutes); // BUG FIX: was '/api/auth' and 'itemRotes' (typo)
 app.use('/api/messages', messageRoutes); // Add message routes
 app.use('/api/admin', adminRoutes);
+app.use('/api/notifications', notificationRoutes); // Add notification routes
 
 // ── Health check ─────────────────────────────────────────────────────────────
 app.get('/api/health', (req, res) => {
