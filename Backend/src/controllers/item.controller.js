@@ -205,6 +205,54 @@ async function getStats(req, res) {
     res.status(500).json({ success: false, message: 'Server error fetching stats.' });
   }
 }
+// PUT /api/items/:id
+async function updateItem(req, res) {
+  try {
+    const item = await Item.findById(req.params.id);
+    if (!item) return res.status(404).json({ success: false, message: 'Item not found.' });
+
+    if (item.reportedBy.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: 'You can only edit your own posts.' });
+    }
+
+   if (item.status === 'resolved') {
+      return res.status(400).json({ success: false, message: 'Resolved posts cannot be edited.' });
+    }
+
+    const { itemName, description, location, date } = req.body;
+    if (itemName !== undefined) item.itemName = itemName;
+    if (description !== undefined) item.description = description;
+    if (location !== undefined) item.location = location;
+    if (date !== undefined) item.date = new Date(date);
+
+    await item.save();
+    await item.populate('reportedBy', 'name department');
+
+    res.json({ success: true, message: 'Post updated successfully.', item });
+  } catch (err) {
+    console.error('Update item error:', err);
+    res.status(500).json({ success: false, message: 'Server error while updating item.' });
+  }
+}
+
+// DELETE /api/items/:id
+async function deleteItem(req, res) {
+  try {
+    const item = await Item.findById(req.params.id);
+    if (!item) return res.status(404).json({ success: false, message: 'Item not found.' });
+
+    const isOwner = item.reportedBy.toString() === req.user._id.toString();
+    if (!isOwner && req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, message: 'Not allowed to delete this post.' });
+    }
+
+    await item.deleteOne();
+    res.json({ success: true, message: 'Post deleted successfully.' });
+  } catch (err) {
+    console.error('Delete item error:', err);
+    res.status(500).json({ success: false, message: 'Server error while deleting item.' });
+  }
+}
 
 module.exports = {
   reportLostItem,
@@ -214,5 +262,6 @@ module.exports = {
   getMatches,
   resolveItem,
   getStats,
+  updateItem,
+  deleteItem,
 };
-
