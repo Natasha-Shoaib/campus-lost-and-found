@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ToastContext';
 import { authAPI, itemsAPI } from '../services/api';
 import { useState, useEffect } from 'react';
+import NotificationBell from '../components/NotificationBell';
 
 const navItems = [
   { path: '/dashboard',    icon: '⬡', label: 'Dashboard' },
@@ -48,6 +49,7 @@ export default function AppLayout() {
         <div className="sidebar-brand">
           <span className="brand-icon-sm">◈</span>
           <span>Lost &amp; Found</span>
+                    <NotificationBell />
         </div>
 
         <nav className="sidebar-nav">
