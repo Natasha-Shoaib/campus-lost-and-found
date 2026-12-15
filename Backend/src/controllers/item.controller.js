@@ -1,6 +1,7 @@
 // BUG FIX: Original item.controller.js was actually a router (used express.Router())
 // Controllers should only export handler functions — routing belongs in routes files
 const Item = require('../models/item.model'); // BUG FIX: was '../models/Item' (wrong casing/path)
+const mongoose = require('mongoose');
 
 // Helper: find matching items by name similarity
 const findMatches = async (itemName, type) => {
@@ -165,6 +166,27 @@ async function getMatches(req, res) {
   }
 }
 
+// GET /api/items/:id
+async function getItemById(req, res) {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid item id.' });
+    }
+
+    const item = await Item.findById(req.params.id)
+      .populate('reportedBy', 'name collegeId department');
+
+    if (!item) {
+      return res.status(404).json({ success: false, message: 'Item not found.' });
+    }
+
+    res.json({ success: true, item });
+  } catch (err) {
+    console.error('Get item error:', err);
+    res.status(500).json({ success: false, message: 'Server error while fetching item.' });
+  }
+}
+
 // PATCH /api/items/:id/resolve
 async function resolveItem(req, res) {
   try {
@@ -260,6 +282,7 @@ module.exports = {
   getLostItems,
   getFoundItems,
   getMatches,
+  getItemById,
   resolveItem,
   getStats,
   updateItem,

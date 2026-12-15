@@ -3,9 +3,11 @@ import { itemsAPI } from '../services/api';
 import ItemCard from '../components/ItemCard';
 import ItemModal from '../components/ItemModal';
 import Spinner from '../components/Spinner';
+import { useNavigate } from 'react-router-dom';
 
 export default function ItemsList({ type }) {
   const isLost = type === 'lost';
+  const navigate = useNavigate();
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -66,7 +68,7 @@ export default function ItemsList({ type }) {
           </div>
           <div className="items-grid">
             {items.map((item) => (
-              <ItemCard key={item._id} item={item} onClick={setSelectedItem} />
+             <ItemCard key={item._id} item={item} onClick={(i) => navigate(`/items/${i._id}`)} />
             ))}
           </div>
         </>
