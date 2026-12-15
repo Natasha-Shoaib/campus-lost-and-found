@@ -1,4 +1,9 @@
 const ImageKit = require('imagekit');
+const fs = require('fs');
+const path = require('path');
+
+// Without ImageKit keys, photos are saved in Backend/uploads (served by app.js at /uploads)
+const UPLOAD_DIR = path.join(__dirname, '../../uploads');
 
 // Support both naming conventions for the env vars
 const publicKey = process.env.PUBLIC_KEY || process.env.IMAGEKIT_PUBLIC_KEY;
@@ -14,14 +19,23 @@ const imagekit =
     ? new ImageKit({ publicKey, privateKey, urlEndpoint })
     : null;
 
-if (!imagekit) {
-  console.log('ImageKit not configured: photo uploads are skipped');
+if (!imagekit) {  console.log('ImageKit not configured: photos will be saved locally in Backend/uploads');
+
 }
 
 async function uploadFile(fileBase64, fileName) {
-  // No ImageKit keys: skip the upload so the rest of the app keeps working
+    // No ImageKit keys: save the photo on this computer instead
   if (!imagekit) {
-    return { url: null };
+    try {
+      fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+      // path.basename blocks names like "../../something"
+      const safeName = path.basename(fileName || `item-${Date.now()}.jpg`);
+      fs.writeFileSync(path.join(UPLOAD_DIR, safeName), Buffer.from(fileBase64, 'base64'));
+      const port = process.env.PORT || 5000;
+      return { url: `http://localhost:${port}/uploads/${safeName}` };
+    } catch (error) {
+      throw new Error('Local file save failed: ' + error.message);
+    }
   }
 
   try {
