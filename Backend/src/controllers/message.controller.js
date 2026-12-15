@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Message = require('../models/message.model');
 const Item = require('../models/item.model');
 const User = require('../models/user.model');
+const { createNotification } = require('./notification.controller');
 
 // POST /api/messages
 // body: { itemId, text, receiverId (only needed when the poster is replying) }
@@ -48,6 +49,13 @@ async function sendMessage(req, res) {
       text: text.trim(),
     });
 
+        await createNotification(
+      receiver,
+      'message',
+      `${req.user.name} sent you a message about "${item.itemName}".`,
+      item._id
+    );
+    
     res.status(201).json({ success: true, message });
   } catch (err) {
     console.error('Send message error:', err);
