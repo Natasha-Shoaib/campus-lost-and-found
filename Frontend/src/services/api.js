@@ -83,6 +83,9 @@ export const itemsAPI = {
     }),
 
   resolve: (id) => api.patch(`/items/${id}/resolve`),
+
+  update: (id, data) => api.put(`/items/${id}`, data),
+  remove: (id) => api.delete(`/items/${id}`),
 };
 
 export const messagesAPI = {
