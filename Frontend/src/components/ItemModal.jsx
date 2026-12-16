@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react';
-import { messagesAPI } from '../services/api';
+import { messagesAPI, claimsAPI } from '../services/api';
 
 export default function ItemModal({ item, onClose }) {
     const [text, setText] = useState('');
   const [status, setStatus] = useState('');
   const [sending, setSending] = useState(false);
+    const [claimText, setClaimText] = useState('');
+  const [claimStatus, setClaimStatus] = useState('');
+  const [claiming, setClaiming] = useState(false);
   // Close on Escape key
+
   useEffect(() => {
     const handler = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', handler);
@@ -33,6 +37,23 @@ export default function ItemModal({ item, onClose }) {
       setStatus(err.response?.data?.message || 'Could not send the message.');
     } finally {
       setSending(false);
+    }
+  };
+  const handleClaim = async () => {
+    if (claimText.trim().length < 10) {
+      setClaimStatus('Please describe the item in at least 10 characters.');
+      return;
+    }
+    setClaiming(true);
+    setClaimStatus('');
+    try {
+      await claimsAPI.create(item._id, claimText);
+      setClaimText('');
+      setClaimStatus('Claim submitted! The poster will review it, and you will get a notification.');
+    } catch (err) {
+      setClaimStatus(err.response?.data?.message || 'Could not submit the claim.');
+    } finally {
+      setClaiming(false);
     }
   };
 
@@ -107,6 +128,24 @@ export default function ItemModal({ item, onClose }) {
                 {sending ? 'Sending…' : 'Send message'}
               </button>
               {status && <p>{status}</p>}
+            </div>
+          )}
+          
+          {item.type === 'found' && item.status === 'active' && item.reportedBy && currentUser && !isOwner && (
+            <div className="modal-reporter">
+              <h4>Is this your item? Claim it</h4>
+              <textarea
+                value={claimText}
+                onChange={(e) => setClaimText(e.target.value)}
+                placeholder="Prove it is yours: describe unique marks, contents, colour, stickers or anything only the owner would know"
+                maxLength={1000}
+                rows={4}
+                style={{ width: '100%', boxSizing: 'border-box' }}
+              />
+              <button onClick={handleClaim} disabled={claiming || claimText.trim().length < 10}>
+                {claiming ? 'Submitting…' : 'Submit claim'}
+              </button>
+              {claimStatus && <p>{claimStatus}</p>}
             </div>
           )}
       </div>
