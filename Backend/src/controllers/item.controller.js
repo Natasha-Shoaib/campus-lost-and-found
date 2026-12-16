@@ -17,6 +17,56 @@ const findMatches = async (itemName, type) => {
   }).populate('reportedBy', 'name department');
 };
 
+// ---------------------------------------------------------------
+// Task 5: filter helpers (search, location, date range)
+// ---------------------------------------------------------------
+
+// Escape user text so it is safe inside a regular expression
+function escapeRegex(text) {
+  return String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Build the MongoDB query for the lost / found list pages.
+// Supported query params: search, location, from, to  (from/to = YYYY-MM-DD)
+function buildFilter(type, q) {
+  const { search, location, from, to } = q;
+
+  // 'active' is the original status; 'open' is the newer status-flow name.
+  // Accepting both keeps the lists working whichever one your model saves.
+  const query = { type, status: { $in: ['active', 'open'] } };
+
+  if (search && search.trim()) {
+    const s = escapeRegex(search.trim());
+    query.$or = [
+      { itemName: { $regex: s, $options: 'i' } },
+      { description: { $regex: s, $options: 'i' } },
+      { location: { $regex: s, $options: 'i' } },
+    ];
+  }
+
+  // Location dropdown (case-insensitive, also matches older free-text locations)
+  if (location && location.trim()) {
+    query.location = { $regex: escapeRegex(location.trim()), $options: 'i' };
+  }
+
+  // Date range on the date the item was lost/found
+  const dateFilter = {};
+  if (from) {
+    const start = new Date(from);
+    if (!isNaN(start)) dateFilter.$gte = start;
+  }
+  if (to) {
+    const end = new Date(to);
+    if (!isNaN(end)) {
+      end.setUTCHours(23, 59, 59, 999); // include the whole "to" day
+      dateFilter.$lte = end;
+    }
+  }
+  if (Object.keys(dateFilter).length > 0) query.date = dateFilter;
+
+  return query;
+}
+
 // POST /api/items/lost
 async function reportLostItem(req, res) {
   try {
@@ -89,19 +139,11 @@ async function reportFoundItem(req, res) {
   }
 }
 
-// GET /api/items/lost
+// GET /api/items/lost?search=&location=&from=&to=&page=&limit=
 async function getLostItems(req, res) {
   try {
-    const { search, page = 1, limit = 20 } = req.query;
-    const query = { type: 'lost', status: 'active' };
-
-    if (search) {
-      query.$or = [
-        { itemName: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } },
-        { location: { $regex: search, $options: 'i' } },
-      ];
-    }
+    const { page = 1, limit = 20 } = req.query;
+    const query = buildFilter('lost', req.query);
 
     const total = await Item.countDocuments(query);
     const items = await Item.find(query)
@@ -117,19 +159,11 @@ async function getLostItems(req, res) {
   }
 }
 
-// GET /api/items/found
+// GET /api/items/found?search=&location=&from=&to=&page=&limit=
 async function getFoundItems(req, res) {
   try {
-    const { search, page = 1, limit = 20 } = req.query;
-    const query = { type: 'found', status: 'active' };
-
-    if (search) {
-      query.$or = [
-        { itemName: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } },
-        { location: { $regex: search, $options: 'i' } },
-      ];
-    }
+    const { page = 1, limit = 20 } = req.query;
+    const query = buildFilter('found', req.query);
 
     const total = await Item.countDocuments(query);
     const items = await Item.find(query)
@@ -227,6 +261,7 @@ async function getStats(req, res) {
     res.status(500).json({ success: false, message: 'Server error fetching stats.' });
   }
 }
+
 // PUT /api/items/:id
 async function updateItem(req, res) {
   try {
@@ -237,7 +272,7 @@ async function updateItem(req, res) {
       return res.status(403).json({ success: false, message: 'You can only edit your own posts.' });
     }
 
-   if (item.status === 'resolved') {
+    if (item.status === 'resolved') {
       return res.status(400).json({ success: false, message: 'Resolved posts cannot be edited.' });
     }
 
