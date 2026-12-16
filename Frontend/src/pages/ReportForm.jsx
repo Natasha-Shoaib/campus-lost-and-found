@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import { itemsAPI } from '../services/api';
 import { useToast } from '../components/ToastContext';
+import { CAMPUS_LOCATIONS } from '../utils/locations';
 
 export default function ReportForm({ type }) {
   const isLost = type === 'lost';
@@ -91,14 +92,18 @@ export default function ReportForm({ type }) {
           </div>
           <div className="field-group">
             <label>{isLost ? 'Location Lost *' : 'Location Found *'}</label>
-            <input
-              type="text"
+              <select
               name="location"
-              placeholder={isLost ? 'e.g. Library 2nd Floor' : 'e.g. Cafeteria Table 5'}
               value={form.location}
               onChange={handleChange}
               required
-            />
+            >
+              <option value="">Select a location</option>
+              {CAMPUS_LOCATIONS.map((loc) => (
+                <option key={loc} value={loc}>{loc}</option>
+              ))}
+            </select>
+            
           </div>
         </div>
 

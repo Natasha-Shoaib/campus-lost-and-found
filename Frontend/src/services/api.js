@@ -71,6 +71,7 @@ export const itemsAPI = {
   getFound: (params) => api.get('/items/found', { params }),
   getMatches: () => api.get('/items/matches'),
   getStats: () => api.get('/items/stats'),
+  getById: (id) => api.get(`/items/${id}`),
 
   reportLost: (formData) =>
     api.post('/items/lost', formData, {

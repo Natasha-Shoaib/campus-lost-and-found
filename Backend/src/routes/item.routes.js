@@ -21,6 +21,9 @@ router.get('/found', authMiddleware, itemController.getFoundItems);
 // Matches
 router.get('/matches', authMiddleware, itemController.getMatches);
 
+// Item details
+router.get('/:id', authMiddleware, itemController.getItemById);
+
 // Resolve
 router.patch('/:id/resolve', authMiddleware, itemController.resolveItem);
 
