@@ -8,6 +8,7 @@ const itemRoutes = require('./routes/item.routes');
 const messageRoutes = require('./routes/message.routes');
 const adminRoutes = require('./routes/admin.routes');
 const notificationRoutes = require('./routes/notification.routes');
+const claimRoutes = require('./routes/claim.routes');
 
 const app = express();
 
@@ -73,7 +74,7 @@ app.use('/api/items', itemRoutes); // BUG FIX: was '/api/auth' and 'itemRotes' (
 app.use('/api/messages', messageRoutes); // Add message routes
 app.use('/api/admin', adminRoutes);
 app.use('/api/notifications', notificationRoutes); // Add notification routes
-
+app.use('/api/claims', claimRoutes); // Add claim routes
 // ── Health check ─────────────────────────────────────────────────────────────
 app.get('/api/health', (req, res) => {
   res.json({ success: true, message: 'Lost & Found API is running' });
