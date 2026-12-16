@@ -13,6 +13,7 @@ const navItems = [
   { path: '/found-items',  icon: '△', label: 'Found Items' },
   { path: '/matches',      icon: '⟡', label: 'Matches' },
     { path: '/messages',     icon: '✉', label: 'Messages' },
+      { path: '/claims',       icon: '✔', label: 'Claims' },
 ];
 
 export default function AppLayout() {
