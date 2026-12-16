@@ -107,5 +107,11 @@ export const notificationsAPI = {
   markRead: (id) => api.patch(`/notifications/${id}/read`),
   markAllRead: () => api.patch('/notifications/read-all'),
 };
+export const claimsAPI = {
+  create: (itemId, details) => api.post('/claims', { itemId, details }),
+  mine: () => api.get('/claims/mine'),
+  received: () => api.get('/claims/received'),
+  review: (id, decision, note) => api.patch(`/claims/${id}`, { decision, note }),
+};
 
 export default api;
