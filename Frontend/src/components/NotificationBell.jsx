@@ -40,6 +40,7 @@ export default function NotificationBell() {
     setOpen(false);
     if (n.type === 'message') navigate('/messages');
     else if (n.type === 'match') navigate('/matches');
+    else if (n.type === 'claim' || n.type === 'claim_update') navigate('/claims');
     load();
   };
 

@@ -10,6 +10,7 @@ import FoundItems from './pages/FoundItems';
 import Matches from './pages/Matches';
 import Messages from './pages/Messages';
 import Admin from './pages/Admin';
+import Claims from './pages/Claims';
 import ItemDetails from './pages/ItemDetails';
 
 
@@ -65,6 +66,7 @@ export default function App() {
         <Route path="matches" element={<Matches />} />
                 <Route path="messages" element={<Messages />} />
                         <Route path="admin" element={<Admin />} />
+                                <Route path="claims" element={<Claims />} />
       </Route>
 
       {/* Catch-all */}

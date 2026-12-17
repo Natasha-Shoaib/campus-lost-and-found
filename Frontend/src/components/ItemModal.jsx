@@ -1,51 +1,29 @@
 import { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { itemsAPI, messagesAPI } from '../services/api';
+import { messagesAPI, claimsAPI } from '../services/api';
 
-export default function ItemDetails() {
-  const { id } = useParams();
-  const navigate = useNavigate();
-  const [item, setItem] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  // Messaging state
-  const [text, setText] = useState('');
+export default function ItemModal({ item, onClose }) {
+    const [text, setText] = useState('');
   const [status, setStatus] = useState('');
   const [sending, setSending] = useState(false);
+    const [claimText, setClaimText] = useState('');
+  const [claimStatus, setClaimStatus] = useState('');
+  const [claiming, setClaiming] = useState(false);
+  // Close on Escape key
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await itemsAPI.getById(id);
-        if (!cancelled) setItem(res.data.item || res.data);
-      } catch (err) {
-        if (!cancelled) setError(err.response?.data?.message || 'Could not load this item.');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [id]);
+    const handler = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [onClose]);
 
-  if (loading) return <div className="loading-spinner"><div className="spinner" />Loading…</div>;
-
-  if (error || !item) {
-    return (
-      <div>
-        <button type="button" onClick={() => navigate(-1)}>← Back</button>
-        <p style={{ color: 'tomato' }}>{error || 'Item not found.'}</p>
-      </div>
-    );
-  }
-
-  // Signed-in user (saved by the login code)
+  if (!item) return null;
+  
+  // The signed-in user is saved by the login code in localStorage
   let currentUser = null;
   try { currentUser = JSON.parse(localStorage.getItem('lf_user')); } catch { /* ignore */ }
-  const currentUserId = currentUser?._id || currentUser?.id;
+
   const isOwner =
-    currentUserId && item.reportedBy && String(item.reportedBy._id) === String(currentUserId);
+    currentUser && item.reportedBy && String(item.reportedBy._id) === String(currentUser.id);
 
   const handleSend = async () => {
     if (!text.trim()) return;
@@ -61,55 +39,116 @@ export default function ItemDetails() {
       setSending(false);
     }
   };
+  const handleClaim = async () => {
+    if (claimText.trim().length < 10) {
+      setClaimStatus('Please describe the item in at least 10 characters.');
+      return;
+    }
+    setClaiming(true);
+    setClaimStatus('');
+    try {
+      await claimsAPI.create(item._id, claimText);
+      setClaimText('');
+      setClaimStatus('Claim submitted! The poster will review it, and you will get a notification.');
+    } catch (err) {
+      setClaimStatus(err.response?.data?.message || 'Could not submit the claim.');
+    } finally {
+      setClaiming(false);
+    }
+  };
 
   const isLost = item.type === 'lost';
+  const formatDate = (d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+
+  // Resolve image URL — supports ImageKit URLs and local uploads
   const imageUrl = item.image
     ? item.image.startsWith('http') ? item.image : `/uploads/${item.image}`
     : null;
-  const fmt = (d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
 
   return (
-    <div style={{ maxWidth: 720 }}>
-      <button type="button" onClick={() => navigate(-1)} style={{ marginBottom: 16 }}>← Back</button>
+    <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="modal-card">
+        <button className="modal-close" onClick={onClose}>✕</button>
 
-      <h1 style={{ marginBottom: 4 }}>{item.itemName}</h1>
-      <p style={{ opacity: 0.7, marginTop: 0 }}>
-        {isLost ? 'Lost item' : 'Found item'} · Status: {item.status}
-        {item.matched ? ' · Matched' : ''}
-      </p>
+        {imageUrl
+          ? <img className="modal-img" src={imageUrl} alt={item.itemName} />
+          : (
+            <div className="modal-img-placeholder">
+              {isLost ? '◌' : '◉'}
+            </div>
+          )
+        }
 
-      {imageUrl && (
-        <img src={imageUrl} alt={item.itemName} style={{ maxWidth: '100%', maxHeight: 360, borderRadius: 12, margin: '12px 0' }} />
-      )}
+        <div className="modal-body">
+          <div className="modal-type-badge">
+            <span className={`item-type-badge ${isLost ? 'badge-lost' : 'badge-found'}`}>
+              {item.type}
+            </span>
+          </div>
+          <div className="modal-title">{item.itemName}</div>
+          <div className="modal-desc">{item.description}</div>
 
-      <h3>Description</h3>
-      <p>{item.description}</p>
+          <div className="modal-details">
+            <div className="modal-detail">
+              <span>📍</span>
+              <span><strong>Location:</strong> {item.location}</span>
+            </div>
+            <div className="modal-detail">
+              <span>📅</span>
+              <span><strong>Date:</strong> {formatDate(item.date)}</span>
+            </div>
+            <div className="modal-detail">
+              <span>🕒</span>
+              <span><strong>Reported:</strong> {formatDate(item.createdAt)}</span>
+            </div>
+          </div>
 
-      <h3>Details</h3>
-      <p>📍 {item.location}</p>
-      <p>📅 {fmt(item.date)}</p>
-      {item.createdAt && <p>🕒 Reported {fmt(item.createdAt)}</p>}
-      {item.reportedBy && (
-        <p>👤 Reported by {item.reportedBy.name}{item.reportedBy.department ? ` (${item.reportedBy.department})` : ''}</p>
-      )}
-
-      {item.reportedBy && currentUser && !isOwner && (
-        <div style={{ marginTop: 24 }}>
-          <h3>Message the poster</h3>
-          <textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Write your message (no phone numbers needed)"
-            maxLength={1000}
-            rows={3}
-            style={{ width: '100%', boxSizing: 'border-box', marginBottom: 8 }}
-          />
-          <button type="button" onClick={handleSend} disabled={sending || !text.trim()}>
-            {sending ? 'Sending…' : 'Send message'}
-          </button>
-          {status && <p>{status}</p>}
+          {item.reportedBy && (
+            <div className="modal-reporter">
+              <h4>Reported by</h4>
+                            <p>{item.reportedBy.name}</p>
+              {item.reportedBy.department && <p>{item.reportedBy.department}</p>}
+            </div>
+            
+          )}
         </div>
-      )}
+        
+          {item.reportedBy && currentUser && !isOwner && (
+            <div className="modal-reporter">
+              <h4>Message the poster</h4>
+              <textarea
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="Write your message (no phone numbers needed)"
+                maxLength={1000}
+                rows={3}
+                style={{ width: '100%', boxSizing: 'border-box' }}
+              />
+              <button onClick={handleSend} disabled={sending || !text.trim()}>
+                {sending ? 'Sending…' : 'Send message'}
+              </button>
+              {status && <p>{status}</p>}
+            </div>
+          )}
+          
+          {item.type === 'found' && item.status === 'active' && item.reportedBy && currentUser && !isOwner && (
+            <div className="modal-reporter">
+              <h4>Is this your item? Claim it</h4>
+              <textarea
+                value={claimText}
+                onChange={(e) => setClaimText(e.target.value)}
+                placeholder="Prove it is yours: describe unique marks, contents, colour, stickers or anything only the owner would know"
+                maxLength={1000}
+                rows={4}
+                style={{ width: '100%', boxSizing: 'border-box' }}
+              />
+              <button onClick={handleClaim} disabled={claiming || claimText.trim().length < 10}>
+                {claiming ? 'Submitting…' : 'Submit claim'}
+              </button>
+              {claimStatus && <p>{claimStatus}</p>}
+            </div>
+          )}
+      </div>
     </div>
   );
 }

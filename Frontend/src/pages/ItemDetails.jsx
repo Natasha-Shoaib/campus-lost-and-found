@@ -1,13 +1,18 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { itemsAPI } from '../services/api';
-
+import { itemsAPI, messagesAPI, claimsAPI } from '../services/api';
 export default function ItemDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [item, setItem] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+    const [text, setText] = useState('');
+  const [status, setStatus] = useState('');
+  const [sending, setSending] = useState(false);
+  const [claimText, setClaimText] = useState('');
+  const [claimStatus, setClaimStatus] = useState('');
+  const [claiming, setClaiming] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -34,6 +39,46 @@ export default function ItemDetails() {
       </div>
     );
   }
+
+    // The signed-in user is saved by the login code in localStorage
+  let currentUser = null;
+  try { currentUser = JSON.parse(localStorage.getItem('lf_user')); } catch { /* ignore */ }
+
+  const isOwner =
+    currentUser && item.reportedBy && String(item.reportedBy._id) === String(currentUser.id);
+
+  const handleSend = async () => {
+    if (!text.trim()) return;
+    setSending(true);
+    setStatus('');
+    try {
+      await messagesAPI.send({ itemId: item._id, text });
+      setText('');
+      setStatus('Message sent! Replies will appear in your Messages inbox.');
+    } catch (err) {
+      setStatus(err.response?.data?.message || 'Could not send the message.');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleClaim = async () => {
+    if (claimText.trim().length < 10) {
+      setClaimStatus('Please describe the item in at least 10 characters.');
+      return;
+    }
+    setClaiming(true);
+    setClaimStatus('');
+    try {
+      await claimsAPI.create(item._id, claimText);
+      setClaimText('');
+      setClaimStatus('Claim submitted! The poster will review it, and you will get a notification.');
+    } catch (err) {
+      setClaimStatus(err.response?.data?.message || 'Could not submit the claim.');
+    } finally {
+      setClaiming(false);
+    }
+  };
 
   const isLost = item.type === 'lost';
   const imageUrl = item.image
@@ -64,6 +109,43 @@ export default function ItemDetails() {
       {item.reportedBy && (
         <p>👤 Reported by {item.reportedBy.name}{item.reportedBy.department ? ` (${item.reportedBy.department})` : ''}</p>
       )}
+
+      {item.reportedBy && currentUser && !isOwner && (
+        <div style={{ marginTop: 24 }}>
+          <h3>Message the poster</h3>
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Write your message (no phone numbers needed)"
+            maxLength={1000}
+            rows={3}
+            style={{ width: '100%', boxSizing: 'border-box', marginBottom: 8 }}
+          />
+          <button type="button" onClick={handleSend} disabled={sending || !text.trim()}>
+            {sending ? 'Sending…' : 'Send message'}
+          </button>
+          {status && <p>{status}</p>}
+        </div>
+      )}
+
+      {item.type === 'found' && item.status === 'active' && item.reportedBy && currentUser && !isOwner && (
+        <div style={{ marginTop: 24 }}>
+          <h3>Is this your item? Claim it</h3>
+          <textarea
+            value={claimText}
+            onChange={(e) => setClaimText(e.target.value)}
+            placeholder="Prove it is yours: describe unique marks, contents, colour, stickers or anything only the owner would know"
+            maxLength={1000}
+            rows={4}
+            style={{ width: '100%', boxSizing: 'border-box', marginBottom: 8 }}
+          />
+          <button type="button" onClick={handleClaim} disabled={claiming || claimText.trim().length < 10}>
+            {claiming ? 'Submitting…' : 'Submit claim'}
+          </button>
+          {claimStatus && <p>{claimStatus}</p>}
+        </div>
+      )}
+
     </div>
   );
 }
