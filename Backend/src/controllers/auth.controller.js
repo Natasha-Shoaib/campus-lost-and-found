@@ -2,6 +2,15 @@
 const userModel = require('../models/user.model');
 const jwt = require('jsonwebtoken');
 
+// Registration can be limited to university emails: set ALLOWED_EMAIL_DOMAIN in .env
+// (for example lgu.edu.pk). Leave it blank to allow any email, which is handy for testing.
+function isAllowedEmail(email) {
+  const allowed = (process.env.ALLOWED_EMAIL_DOMAIN || '').trim().toLowerCase().replace(/^@/, '');
+  if (!allowed) return true;
+
+  const domain = String(email).trim().toLowerCase().split('@').pop();
+  return domain === allowed || domain.endsWith('.' + allowed);
+}
 // POST /api/auth/register
 async function registerUser(req, res) {
   try {
@@ -9,6 +18,13 @@ async function registerUser(req, res) {
 
     if (!collegeId || !name || !email || !password) {
       return res.status(400).json({ success: false, message: 'All fields are required.' });
+    }
+    
+    if (!isAllowedEmail(email)) {
+      return res.status(400).json({
+        success: false,
+        message: `Please register with your university email (@${process.env.ALLOWED_EMAIL_DOMAIN.trim().replace(/^@/, '')}).`,
+      });
     }
 
     // BUG FIX: was `User.findOne(...)` — corrected to `userModel.findOne(...)`
