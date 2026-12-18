@@ -1,6 +1,8 @@
 const Item = require('../models/item.model');
 const Match = require('../models/match.model');
 const { createNotification } = require('../controllers/notification.controller');
+const User = require('../models/user.model');
+const { sendMatchEmail } = require('./email');
 
 const THRESHOLD = 60;                 // minimum score (0-100) to save a match
 const OPEN = ['active', 'open'];      // statuses that can still be matched
@@ -66,15 +68,28 @@ function scoreMatch(lost, found) {
 
 const uid = (u) => String(u._id || u);
 
-async function notifyBoth(lost, found) {
+async function notifyBoth(lost, found, score) {
   try {
     await createNotification(uid(lost.reportedBy), 'match',
       `A possible match was found for your lost item "${lost.itemName}".`, lost._id);
     await createNotification(uid(found.reportedBy), 'match',
       `Your found item "${found.itemName}" may match a lost item.`, found._id);
-    // 6.11: send the "match found" email here, next to the notifications
   } catch (err) {
     console.error('Match notification error:', err);
+  }
+
+  // 6.11: email both users (a failure here never stops matching)
+  try {
+    const [lostUser, foundUser] = await Promise.all([
+      User.findById(uid(lost.reportedBy)).select('name email'),
+      User.findById(uid(found.reportedBy)).select('name email'),
+    ]);
+    await Promise.all([
+      sendMatchEmail({ to: lostUser?.email, name: lostUser?.name, yourItem: lost, matchedItem: found, score }),
+      sendMatchEmail({ to: foundUser?.email, name: foundUser?.name, yourItem: found, matchedItem: lost, score }),
+    ]);
+  } catch (err) {
+    console.error('Match email error:', err);
   }
 }
 
@@ -100,7 +115,7 @@ async function runMatching(newItem) {
       { $set: { score, breakdown }, $setOnInsert: { status: 'pending' } },
       { upsert: true }
     );
-    if (res.upsertedCount > 0) await notifyBoth(lost, found);
+      if (res.upsertedCount > 0) await notifyBoth(lost, found, score);
 
     results.push({ ...other.toObject(), matchScore: score });
   }
