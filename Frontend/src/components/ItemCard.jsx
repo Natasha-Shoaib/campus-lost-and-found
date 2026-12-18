@@ -1,5 +1,15 @@
 import { useState, useEffect } from 'react';
-import { itemsAPI } from '../services/api'; // adjust this path, see the note below
+import { itemsAPI } from '../services/api';
+
+// Same values as the category enum in Backend/src/models/item.model.js
+const CATEGORIES = [
+  { value: 'electronics', label: 'Electronics' },
+  { value: 'documents', label: 'Documents' },
+  { value: 'bags', label: 'Bags' },
+  { value: 'keys', label: 'Keys' },
+  { value: 'clothing', label: 'Clothing' },
+  { value: 'other', label: 'Other' },
+];
 
 export default function ItemCard({ item: initialItem, onClick, onChanged }) {
   const [item, setItem] = useState(initialItem);
@@ -32,6 +42,7 @@ export default function ItemCard({ item: initialItem, onClick, onChanged }) {
     setForm({
       itemName: item.itemName,
       description: item.description,
+      category: item.category || 'other',
       location: item.location,
       date: new Date(item.date).toISOString().slice(0, 10),
     });
@@ -125,6 +136,13 @@ export default function ItemCard({ item: initialItem, onClick, onChanged }) {
             </label>
             <label>Description
               <textarea style={field} rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} required />
+            </label>
+            <label>Category
+              <select style={field} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} required>
+                {CATEGORIES.map((c) => (
+                  <option key={c.value} value={c.value}>{c.label}</option>
+                ))}
+              </select>
             </label>
             <label>Location
               <input style={field} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} required />
