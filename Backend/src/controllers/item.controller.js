@@ -1,24 +1,11 @@
-// BUG FIX: Original item.controller.js was actually a router (used express.Router())
-// Controllers should only export handler functions — routing belongs in routes files
-const Item = require('../models/item.model'); // BUG FIX: was '../models/Item' (wrong casing/path)
+// Controllers only export handler functions; routing belongs in the routes files
+const Item = require('../models/item.model');
+const Match = require('../models/match.model');
 const mongoose = require('mongoose');
-
-// Helper: find matching items by name similarity
-const findMatches = async (itemName, type) => {
-  const oppositeType = type === 'lost' ? 'found' : 'lost';
-  const words = itemName.split(' ').filter((w) => w.length > 2);
-  if (words.length === 0) return [];
-  const nameRegex = new RegExp(words.join('|'), 'i');
-
-  return Item.find({
-    type: oppositeType,
-    status: 'active',
-    itemName: { $regex: nameRegex },
-  }).populate('reportedBy', 'name department');
-};
+const { runMatching, OPEN } = require('../utils/matching');
 
 // ---------------------------------------------------------------
-// Task 5: filter helpers (search, location, date range)
+// Filter helpers (search, location, category, date range)
 // ---------------------------------------------------------------
 
 // Escape user text so it is safe inside a regular expression
@@ -27,7 +14,7 @@ function escapeRegex(text) {
 }
 
 // Build the MongoDB query for the lost / found list pages.
-// Supported query params: search, location, from, to  (from/to = YYYY-MM-DD)
+// Supported query params: search, location, category, from, to  (from/to = YYYY-MM-DD)
 function buildFilter(type, q) {
   const { search, location, from, to } = q;
 
@@ -64,13 +51,16 @@ function buildFilter(type, q) {
   }
   if (Object.keys(dateFilter).length > 0) query.date = dateFilter;
 
+  // Category filter (electronics, documents, bags, keys, clothing, other)
+  if (q.category && q.category.trim()) query.category = q.category.trim();
+
   return query;
 }
 
 // POST /api/items/lost
 async function reportLostItem(req, res) {
   try {
-    const { itemName, description, location, date } = req.body;
+    const { itemName, description, category, location, date } = req.body;
 
     if (!itemName || !description || !location || !date) {
       return res.status(400).json({ success: false, message: 'All fields are required.' });
@@ -80,6 +70,7 @@ async function reportLostItem(req, res) {
       type: 'lost',
       itemName,
       description,
+      category: category || 'other',
       location,
       date: new Date(date),
       image: req.file ? req.uploadedImageUrl || req.file.filename : null,
@@ -89,7 +80,9 @@ async function reportLostItem(req, res) {
     await item.save();
     await item.populate('reportedBy', 'name department');
 
-    const matches = await findMatches(itemName, 'lost');
+    // Matching must never stop the post from being saved
+    let matches = [];
+    try { matches = await runMatching(item); } catch (e) { console.error('Matching error:', e); }
 
     res.status(201).json({
       success: true,
@@ -106,7 +99,7 @@ async function reportLostItem(req, res) {
 // POST /api/items/found
 async function reportFoundItem(req, res) {
   try {
-    const { itemName, description, location, date } = req.body;
+    const { itemName, description, category, location, date } = req.body;
 
     if (!itemName || !description || !location || !date) {
       return res.status(400).json({ success: false, message: 'All fields are required.' });
@@ -116,6 +109,7 @@ async function reportFoundItem(req, res) {
       type: 'found',
       itemName,
       description,
+      category: category || 'other',
       location,
       date: new Date(date),
       image: req.file ? req.uploadedImageUrl || req.file.filename : null,
@@ -125,7 +119,8 @@ async function reportFoundItem(req, res) {
     await item.save();
     await item.populate('reportedBy', 'name department');
 
-    const matches = await findMatches(itemName, 'found');
+    let matches = [];
+    try { matches = await runMatching(item); } catch (e) { console.error('Matching error:', e); }
 
     res.status(201).json({
       success: true,
@@ -139,7 +134,7 @@ async function reportFoundItem(req, res) {
   }
 }
 
-// GET /api/items/lost?search=&location=&from=&to=&page=&limit=
+// GET /api/items/lost?search=&location=&category=&from=&to=&page=&limit=
 async function getLostItems(req, res) {
   try {
     const { page = 1, limit = 20 } = req.query;
@@ -159,7 +154,7 @@ async function getLostItems(req, res) {
   }
 }
 
-// GET /api/items/found?search=&location=&from=&to=&page=&limit=
+// GET /api/items/found?search=&location=&category=&from=&to=&page=&limit=
 async function getFoundItems(req, res) {
   try {
     const { page = 1, limit = 20 } = req.query;
@@ -179,21 +174,24 @@ async function getFoundItems(req, res) {
   }
 }
 
-// GET /api/items/matches
+// GET /api/items/matches  (reads the saved, scored matches)
 async function getMatches(req, res) {
   try {
-    const lostItems = await Item.find({ type: 'lost', status: 'active' })
-      .populate('reportedBy', 'name');
+    const saved = await Match.find({ status: { $ne: 'dismissed' } })
+      .sort({ score: -1 })
+      .populate({ path: 'lostItem', populate: { path: 'reportedBy', select: 'name' } })
+      .populate({ path: 'foundItem', populate: { path: 'reportedBy', select: 'name department' } });
 
-    const matchResults = [];
-    for (const lostItem of lostItems) {
-      const matches = await findMatches(lostItem.itemName, 'lost');
-      if (matches.length > 0) {
-        matchResults.push({ lostItem, foundMatches: matches });
-      }
+    const byLost = new Map();
+    for (const m of saved) {
+      if (!m.lostItem || !m.foundItem) continue;                     // item was deleted
+      if (!OPEN.includes(m.lostItem.status) || !OPEN.includes(m.foundItem.status)) continue;
+      const key = String(m.lostItem._id);
+      if (!byLost.has(key)) byLost.set(key, { lostItem: m.lostItem, foundMatches: [] });
+      byLost.get(key).foundMatches.push({ ...m.foundItem.toObject(), matchScore: m.score });
     }
 
-    res.json({ success: true, matches: matchResults });
+    res.json({ success: true, matches: [...byLost.values()] });
   } catch (err) {
     console.error('Get matches error:', err);
     res.status(500).json({ success: false, message: 'Server error while fetching matches.' });
@@ -248,13 +246,9 @@ async function getStats(req, res) {
       Item.countDocuments({ type: 'found', status: 'active' }),
     ]);
 
-    // Count matches
-    const lostItems = await Item.find({ type: 'lost', status: 'active' });
-    let matchCount = 0;
-    for (const item of lostItems) {
-      const matches = await findMatches(item.itemName, 'lost');
-      if (matches.length > 0) matchCount++;
-    }
+    // Number of open lost items that have at least one saved match
+    const lostIds = await Match.distinct('lostItem');
+    const matchCount = await Item.countDocuments({ _id: { $in: lostIds }, status: { $in: OPEN } });
 
     res.json({ success: true, stats: { lost: lostCount, found: foundCount, matches: matchCount } });
   } catch (err) {
@@ -276,9 +270,10 @@ async function updateItem(req, res) {
       return res.status(400).json({ success: false, message: 'Resolved posts cannot be edited.' });
     }
 
-    const { itemName, description, location, date } = req.body;
+    const { itemName, description, category, location, date } = req.body;
     if (itemName !== undefined) item.itemName = itemName;
     if (description !== undefined) item.description = description;
+    if (category !== undefined) item.category = category;
     if (location !== undefined) item.location = location;
     if (date !== undefined) item.date = new Date(date);
 

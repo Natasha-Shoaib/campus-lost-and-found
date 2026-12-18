@@ -3,12 +3,23 @@ import { itemsAPI } from '../services/api';
 import { useToast } from '../components/ToastContext';
 import { CAMPUS_LOCATIONS } from '../utils/locations';
 
+// Same values as the enum in Backend/src/models/item.model.js
+const CATEGORIES = [
+  { value: 'electronics', label: 'Electronics' },
+  { value: 'documents', label: 'Documents' },
+  { value: 'bags', label: 'Bags' },
+  { value: 'keys', label: 'Keys' },
+  { value: 'clothing', label: 'Clothing' },
+  { value: 'other', label: 'Other' },
+];
+
 export default function ReportForm({ type }) {
   const isLost = type === 'lost';
   const toast = useToast();
 
   const [form, setForm] = useState({
     itemName: '',
+    category: '',
     location: '',
     description: '',
     date: '',
@@ -41,6 +52,7 @@ export default function ReportForm({ type }) {
     try {
       const formData = new FormData();
       formData.append('itemName', form.itemName);
+      formData.append('category', form.category);
       formData.append('location', form.location);
       formData.append('description', form.description);
       formData.append('date', form.date);
@@ -59,10 +71,12 @@ export default function ReportForm({ type }) {
           `${res.data.matches.length} potential match${res.data.matches.length > 1 ? 'es' : ''} found!`,
           'Check the Matches section.'
         );
+      } else {
+        setMatches([]);
       }
 
       // Reset form
-      setForm({ itemName: '', location: '', description: '', date: '' });
+      setForm({ itemName: '', category: '', location: '', description: '', date: '' });
       setImageFile(null);
       setImagePreview(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -92,7 +106,7 @@ export default function ReportForm({ type }) {
           </div>
           <div className="field-group">
             <label>{isLost ? 'Location Lost *' : 'Location Found *'}</label>
-              <select
+            <select
               name="location"
               value={form.location}
               onChange={handleChange}
@@ -103,7 +117,6 @@ export default function ReportForm({ type }) {
                 <option key={loc} value={loc}>{loc}</option>
               ))}
             </select>
-            
           </div>
         </div>
 
@@ -120,6 +133,20 @@ export default function ReportForm({ type }) {
 
         <div className="fields-row">
           <div className="field-group">
+            <label>Category *</label>
+            <select
+              name="category"
+              value={form.category}
+              onChange={handleChange}
+              required
+            >
+              <option value="">Select a category</option>
+              {CATEGORIES.map((c) => (
+                <option key={c.value} value={c.value}>{c.label}</option>
+              ))}
+            </select>
+          </div>
+          <div className="field-group">
             <label>{isLost ? 'Date Lost *' : 'Date Found *'}</label>
             <input
               type="date"
@@ -130,24 +157,25 @@ export default function ReportForm({ type }) {
               required
             />
           </div>
-          <div className="field-group">
-            <label>Upload Image</label>
-            <div className="image-upload-area">
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleImageChange}
-                ref={fileInputRef}
-              />
-              {imagePreview ? (
-                <img className="image-preview" src={imagePreview} alt="Preview" />
-              ) : (
-                <div className="upload-placeholder">
-                  <span>📷</span>
-                  <span>Click or drag image here</span>
-                </div>
-              )}
-            </div>
+        </div>
+
+        <div className="field-group">
+          <label>Upload Image</label>
+          <div className="image-upload-area">
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleImageChange}
+              ref={fileInputRef}
+            />
+            {imagePreview ? (
+              <img className="image-preview" src={imagePreview} alt="Preview" />
+            ) : (
+              <div className="upload-placeholder">
+                <span>📷</span>
+                <span>Click or drag image here</span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -176,7 +204,10 @@ export default function ReportForm({ type }) {
           {matches.map((m) => (
             <div key={m._id} className="match-group" style={{ marginBottom: 12 }}>
               <div className="match-mini-card">
-                <h4>{m.itemName}</h4>
+                <h4>
+                  {m.itemName}
+                  {m.matchScore !== undefined && ` — ${m.matchScore}% match`}
+                </h4>
                 <p>{m.description}</p>
                 <p className="match-contact">
                   Reported by: <span>{m.reportedBy?.name}</span>
