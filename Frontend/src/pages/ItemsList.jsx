@@ -5,18 +5,29 @@ import ItemCard from '../components/ItemCard';
 import Spinner from '../components/Spinner';
 import { CAMPUS_LOCATIONS } from '../utils/locations';
 
+// Same values as the category enum in Backend/src/models/item.model.js
+const CATEGORIES = [
+  { value: 'electronics', label: 'Electronics' },
+  { value: 'documents', label: 'Documents' },
+  { value: 'bags', label: 'Bags' },
+  { value: 'keys', label: 'Keys' },
+  { value: 'clothing', label: 'Clothing' },
+  { value: 'other', label: 'Other' },
+];
+
 export default function ItemsList({ type }) {
   const isLost = type === 'lost';
   const navigate = useNavigate();
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState('');
   const [location, setLocation] = useState('');
+  const [category, setCategory] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [loading, setLoading] = useState(true);
   const [total, setTotal] = useState(0);
 
-  const hasFilters = search || location || from || to;
+  const hasFilters = search || location || category || from || to;
 
   const fetchItems = useCallback(async () => {
     setLoading(true);
@@ -25,6 +36,7 @@ export default function ItemsList({ type }) {
       const params = { limit: 50 };
       if (search.trim()) params.search = search.trim();
       if (location) params.location = location;
+      if (category) params.category = category;
       if (from) params.from = from;
       if (to) params.to = to;
 
@@ -36,7 +48,7 @@ export default function ItemsList({ type }) {
     } finally {
       setLoading(false);
     }
-  }, [isLost, search, location, from, to]);
+  }, [isLost, search, location, category, from, to]);
 
   // Load on mount and whenever a filter changes (short delay so typing isn't spammy)
   useEffect(() => {
@@ -47,6 +59,7 @@ export default function ItemsList({ type }) {
   const clearFilters = () => {
     setSearch('');
     setLocation('');
+    setCategory('');
     setFrom('');
     setTo('');
   };
@@ -75,6 +88,16 @@ export default function ItemsList({ type }) {
             <option value="">All locations</option>
             {CAMPUS_LOCATIONS.map((loc) => (
               <option key={loc} value={loc}>{loc}</option>
+            ))}
+          </select>
+        </label>
+
+        <label style={small}>
+          Category
+          <select value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="">All categories</option>
+            {CATEGORIES.map((c) => (
+              <option key={c.value} value={c.value}>{c.label}</option>
             ))}
           </select>
         </label>
@@ -113,6 +136,6 @@ export default function ItemsList({ type }) {
           </div>
         </>
       )}
-          </>
+    </>
   );
 }
