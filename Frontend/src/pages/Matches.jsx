@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react';
 import { itemsAPI } from '../services/api';
 import Spinner from '../components/Spinner';
 
+// Colour of the score badge: strong matches green, weaker ones amber
+const scoreColor = (score) => (score >= 80 ? 'var(--accent-found)' : 'var(--accent-match)');
+
 export default function Matches() {
   const [matches, setMatches] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -15,6 +18,13 @@ export default function Matches() {
 
   if (loading) return <Spinner text="Finding matches…" />;
 
+  // One entry per lost/found pair, best score first
+  const pairs = matches
+    .flatMap(({ lostItem, foundMatches }) =>
+      foundMatches.map((foundItem) => ({ lostItem, foundItem, score: foundItem.matchScore ?? 0 }))
+    )
+    .sort((a, b) => b.score - a.score);
+
   return (
     <div className="view-enter">
       <div className="view-header">
@@ -22,56 +32,73 @@ export default function Matches() {
         <p>Lost items that may match found items</p>
       </div>
 
-      {matches.length === 0 ? (
+      {pairs.length === 0 ? (
         <div className="empty-state">
           <div className="empty-icon">⟡</div>
           <p>No matches found yet</p>
         </div>
       ) : (
-        matches.map(({ lostItem, foundMatches }) =>
-          foundMatches.map((foundItem) => (
-            <div key={`${lostItem._id}-${foundItem._id}`} className="match-group">
-              <div className="match-label">⟡ Potential Match</div>
-              <div className="match-pair">
-                {/* Lost item */}
-                <div className="match-mini-card">
-                  <h4>
-                    <span style={{ color: 'var(--accent-lost)' }}>◌ LOST</span>{' '}
-                    {lostItem.itemName}
-                  </h4>
-                  <p>{lostItem.description}</p>
+        pairs.map(({ lostItem, foundItem, score }) => (
+          <div key={`${lostItem._id}-${foundItem._id}`} className="match-group">
+            <div
+              className="match-label"
+              style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+            >
+              <span>⟡ Potential Match</span>
+              {foundItem.matchScore !== undefined && (
+                <span
+                  style={{
+                    color: scoreColor(score),
+                    border: `1px solid ${scoreColor(score)}`,
+                    borderRadius: 999,
+                    padding: '2px 10px',
+                    fontSize: '0.85em',
+                    fontWeight: 600,
+                  }}
+                >
+                  {score}% match
+                </span>
+              )}
+            </div>
+            <div className="match-pair">
+              {/* Lost item */}
+              <div className="match-mini-card">
+                <h4>
+                  <span style={{ color: 'var(--accent-lost)' }}>◌ LOST</span>{' '}
+                  {lostItem.itemName}
+                </h4>
+                <p>{lostItem.description}</p>
+                <p className="match-contact">
+                  📍 {lostItem.location}
+                </p>
+                {lostItem.reportedBy && (
                   <p className="match-contact">
-                    📍 {lostItem.location}
+                    Posted by: <span>{lostItem.reportedBy.name}</span>
                   </p>
-                  {lostItem.reportedBy && (
-                    <p className="match-contact">
-                                            Posted by: <span>{lostItem.reportedBy.name}</span>
-                    </p>
-                  )}
-                </div>
+                )}
+              </div>
 
-                <div className="match-arrow">⟷</div>
+              <div className="match-arrow">⟷</div>
 
-                {/* Found item */}
-                <div className="match-mini-card">
-                  <h4>
-                    <span style={{ color: 'var(--accent-found)' }}>◉ FOUND</span>{' '}
-                    {foundItem.itemName}
-                  </h4>
-                  <p>{foundItem.description}</p>
+              {/* Found item */}
+              <div className="match-mini-card">
+                <h4>
+                  <span style={{ color: 'var(--accent-found)' }}>◉ FOUND</span>{' '}
+                  {foundItem.itemName}
+                </h4>
+                <p>{foundItem.description}</p>
+                <p className="match-contact">
+                  📍 {foundItem.location}
+                </p>
+                {foundItem.reportedBy && (
                   <p className="match-contact">
-                    📍 {foundItem.location}
+                    Posted by: <span>{foundItem.reportedBy.name}</span>
                   </p>
-                  {foundItem.reportedBy && (
-                    <p className="match-contact">
-                                            Posted by: <span>{foundItem.reportedBy.name}</span>
-                    </p>
-                  )}
-                </div>
+                )}
               </div>
             </div>
-          ))
-        )
+          </div>
+        ))
       )}
     </div>
   );
