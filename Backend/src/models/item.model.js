@@ -16,6 +16,12 @@ const itemSchema = new mongoose.Schema({
     required: true,
     trim: true,
   },
+    category: {
+    type: String,
+    enum: ['electronics', 'documents', 'bags', 'keys', 'clothing', 'other'],
+    default: 'other',   // older posts without a category get 'other'
+  },
+  
   location: {
     type: String,
     required: true,
